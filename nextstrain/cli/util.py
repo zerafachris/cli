@@ -634,9 +634,21 @@ def split_image_name(name: str, implicit_latest: bool = True) -> Tuple[str, Opti
 
     >>> split_image_name("nextstrain/base:latest", implicit_latest = False)
     ('nextstrain/base', 'latest')
+
+    >>> split_image_name("localhost:5000/nextstrain/base:latest")
+    ('localhost:5000/nextstrain/base', 'latest')
+
+    >>> split_image_name("localhost:5000/nextstrain/base")
+    ('localhost:5000/nextstrain/base', 'latest')
     """
     if ":" in name:
-        repository, tag = name.split(":", maxsplit = 2)
+        head, _, tail = name.rpartition(":")
+        if "/" in tail:
+            # e.g. "localhost:5000/image" — the colon is a registry port,
+            # not a tag separator, so there is no explicit tag.
+            repository, tag = name, "latest" if implicit_latest else None
+        else:
+            repository, tag = head, tail
     else:
         repository, tag = name, "latest" if implicit_latest else None
 
