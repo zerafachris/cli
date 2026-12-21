@@ -57,14 +57,18 @@ from ..types import S3Object
 from ..url import URL, Origin
 
 
+# Use a module-local MimeTypes instance rather than mutating the process-global
+# mimetypes singleton, so registering Nextstrain-specific types/encodings here
+# cannot leak into (or be clobbered by) other code in the process.
+_mimetypes = mimetypes.MimeTypes()
 # Add these statically so that they're always available, even if there's no
 # system MIME type registry.  These are the most common types of files we
 # expect to upload.
-mimetypes.add_type("application/json", ".json")
-mimetypes.add_type("text/markdown", ".md")
+_mimetypes.add_type("application/json", ".json")
+_mimetypes.add_type("text/markdown", ".md")
 
 # Add zstd to encodings map since it is not yet included in the standard library
-mimetypes.encodings_map[".zst"] = "zstd"
+_mimetypes.encodings_map[".zst"] = "zstd"
 
 
 def upload(url: URL, local_files: List[Path], dry_run: bool = False) -> Iterable[Tuple[Path, str]]:
@@ -292,7 +296,7 @@ def guess_type(path: Path) -> Tuple[str, Optional[str]]:
         "zstd": "application/zstd",
     }
 
-    type, encoding = mimetypes.guess_type(path.name)
+    type, encoding = _mimetypes.guess_type(path.name)
 
     if not type:
         type = fallback_type

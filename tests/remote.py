@@ -1,4 +1,6 @@
 from pathlib import Path
+
+from nextstrain.cli.remote import s3 as remote_s3
 from nextstrain.cli.remote.nextstrain_dot_org import organize_files
 
 
@@ -104,3 +106,23 @@ def pytest_organize_files():
             ],
         )
     )
+
+
+def pytest_remote_s3_uses_private_mimetypes_instance():
+    import mimetypes
+
+    # The module keeps its own MimeTypes instance and must not mutate the
+    # process-global mimetypes singleton (regression test for #331).
+    assert remote_s3._mimetypes is not mimetypes
+    assert isinstance(remote_s3._mimetypes, mimetypes.MimeTypes)
+
+    # Types/encodings registered by the module must not leak globally.
+    assert mimetypes.encodings_map.get(".zst") is None
+
+    # The module's own instance knows about the zstd encoding.
+    assert remote_s3._mimetypes.encodings_map.get(".zst") == "zstd"
+
+    # guess_type works through the module's own instance.
+    type_, encoding = remote_s3.guess_type(Path("metadata.tsv.zst"))
+    assert type_ == "text/tab-separated-values"
+    assert encoding == "application/zstd"
