@@ -227,7 +227,29 @@ def register_arguments(parser) -> None:
     pass
 
 
+def require_singularity() -> None:
+    """
+    Abort with a clear, actionable error if the Singularity/Apptainer CLI is
+    not installed or reports an unparseable version.
+
+    Without this check, ``run()``, ``setup()`` and ``update()`` proceed as if
+    a runtime were available and either fail obscurely mid-download or -- in
+    the case of ``update()`` -- report success even though no Singularity/
+    Apptainer is present (nextstrain/cli#560).
+    """
+    if singularity_version() is None:
+        raise UserError(
+            "Singularity (or Apptainer) is not installed or its version could "
+            "not be determined.\n\n"
+            "Install Singularity (3.0.0 or newer) or Apptainer (1.0.0 or "
+            "newer) and make sure the `singularity` executable is on PATH, "
+            "then re-run the command."
+        )
+
+
 def run(opts, argv, working_volume = None, extra_env: Env = {}, cpus: int = None, memory: int = None) -> int:
+    require_singularity()
+
     docker.assert_volumes_exist(opts.volumes)
 
     # We require docker:// qualified image names in this runtime internally,
@@ -276,6 +298,8 @@ def run(opts, argv, working_volume = None, extra_env: Env = {}, cpus: int = None
 
 
 def setup(dry_run: bool = False, force: bool = False) -> SetupStatus:
+    require_singularity()
+
     if not setup_image(dry_run, force):
         return False
 
@@ -376,6 +400,8 @@ def update() -> UpdateStatus:
 
     Prunes old local Singularity image versions.
     """
+    require_singularity()
+
     return _update()
 
 
